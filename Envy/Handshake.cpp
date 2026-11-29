@@ -25,6 +25,7 @@
 #include "Envy.h"
 #include "Handshake.h"
 #include "Handshakes.h"
+#include "HandshakeRunPolicy.h"
 #include "Neighbours.h"
 #include "Uploads.h"
 #include "UploadTransfer.h"
@@ -134,15 +135,23 @@ BOOL CHandshake::Push(IN_ADDR* pAddress, WORD nPort, DWORD nIndex)
 // Determine the handshake has been going on for too long
 BOOL CHandshake::OnRun()
 {
-	// If we've been connected for longer than the handshake timeout from settings, report it.
-	if ( GetTickCount() - m_tConnected > Settings.Connection.TimeoutHandshake )
+	switch (HandshakeRunPolicy(IsValid() != FALSE, GetTickCount(), m_tConnected, Settings.Connection.TimeoutHandshake))
 	{
+	case HandshakeRunVerdict::HandedOff:
+		// EDClients/BTClients/... OnAccept moved the socket into its own object: this one is
+		// finished. Round-3 live tests logged a false "Timed out handshaking" 40 s after
+		// every accepted eDonkey connection that had already completed its Hello.
+		return FALSE;
+
+	case HandshakeRunVerdict::TimedOut:
+		// We've been connected for longer than the handshake timeout from settings, report it.
 		theApp.Message( MSG_ERROR, IDS_HANDSHAKE_TIMEOUT, (LPCTSTR)m_sAddress );
 		return FALSE;
-	}
 
-	// Still have time for handshake
-	return TRUE;
+	default:
+		// Still have time for handshake
+		return TRUE;
+	}
 }
 
 //////////////////////////////////////////////////////////////////////

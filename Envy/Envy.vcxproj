@@ -1396,6 +1396,7 @@ $(EnvyCrashPostBuildCmd)</Command>
     <ClInclude Include="GraphItem.h" />
     <ClInclude Include="GraphLine.h" />
     <ClInclude Include="Handshake.h" />
+    <ClInclude Include="HandshakeRunPolicy.h" />
     <ClInclude Include="Handshakes.h" />
     <ClInclude Include="HashDatabase.h" />
     <ClInclude Include="HGlobal.h" />

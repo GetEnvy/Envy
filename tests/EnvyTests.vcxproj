@@ -230,8 +230,10 @@
     <ClCompile Include="test_kad_search_res_delivery_smoke.cpp" />
     <ClCompile Include="test_kad_search_source_request_smoke.cpp" />
     <ClCompile Include="test_kad_firewall_check_smoke.cpp" />
+    <ClCompile Include="test_kad_udp_firewall_tester_smoke.cpp" />
     <ClCompile Include="test_kad_routing_table.cpp" />
     <ClCompile Include="test_kad_hello.cpp" />
+    <ClCompile Include="test_handshake_run_policy_smoke.cpp" />
     <ClCompile Include="test_transfer_state_smoke.cpp" />
     <ClCompile Include="test_crash_report_policy_smoke.cpp" />
     <ClCompile Include="test_ed2k_lowid_callback_smoke.cpp" />
