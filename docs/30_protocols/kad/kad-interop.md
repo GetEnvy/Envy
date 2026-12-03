@@ -256,9 +256,9 @@ the table.
   Envy unverified. Confirm that Envy never sets misc-options bit 2, and
   decide later whether advertising a lower version is better — not
   without live evidence (#160).
-- **`FIREWALLUDP` (`0x62`)** stays `Unknown` in Envy. eMule, aMule,
-  MyMule, Kelpie, and rmule handle it as part of the UDP firewall tester.
-  Fine until that tester exists.
+- **`FIREWALLUDP` (`0x62`)** is `Dispatched` after #515 (`KadUdpFirewallTester`).
+  eMule, aMule, MyMule, Kelpie, and rmule handle it as part of the UDP
+  firewall tester. Local implementation is not live-verified (#160).
 - **`SEARCH_NOTES_REQ` (`0x35`)** is dropped by #526. eMule still
   answers it. Acceptable until notes are in scope.
 - **No live Envy interop test** against eMule or aMule (#160). The only
