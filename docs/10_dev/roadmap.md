@@ -91,7 +91,7 @@ Priorities here must match DEVELOPMENT_PLAN: **P0 ED2K/Kad interop → P0/P1 RSA
 | **PUBLICIP_REQ / PUBLICIP_ANSWER** (0x97/0x98) | **Partial (phase 1):** inbound REQ answered with peer IPv4; outbound REQ when public IP unknown; ANSWER state-gated. Live interop via #160 | Low |
 | **CALLBACK / REASKCALLBACKTCP** (0x99/0x9A) | **Partial (phase 1):** C2C CALLBACK (38-byte Buddy layout) when Kad ID matches; REASKCALLBACKTCP deferred (needs Buddy). Classic server push already existed | P0 baseline |
 | **BUDDYPING / BUDDYPONG** (0x9F/0xA0) | Buddy system for low-ID clients | P0 Kad/ED2K |
-| **FWCHECKUDPREQ** (0xA7) | **Implemented locally (#515):** inbound 0xA7 answered with `KADEMLIA2_FIREWALLUDP` probes; outbound 0xA7 over idle connected clients; eMule tester state machine. Not live-verified (#160) | P0 Kad |
+| **FWCHECKUDPREQ** (0xA7) | **Implemented locally (#515):** inbound 0xA7 answered with `KADEMLIA2_FIREWALLUDP` probes; outbound 0xA7 via dedicated `NODEFWCHECKUDP` lookup + dialed test clients; eMule tester state machine. Not live-verified (#160) | P0 Kad |
 
 ---
 

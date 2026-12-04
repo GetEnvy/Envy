@@ -459,8 +459,10 @@ CEDClient::CEDClient()
     , m_bOpenChat(FALSE)
     , m_bCommentSent(FALSE)
     , m_nObservedPublicIp(0)
+    , m_bUdpFwCheckClient(FALSE)
     , m_bUdpFwCheckRequested(FALSE)
     , m_nUdpFwCheckRound(0)
+    , m_nKadUDP(0u)
 
     , m_nDirsWaiting(0ul)
 {
@@ -755,11 +757,17 @@ void CEDClient::Close(UINT nError)
 	m_oC2cCallbackGuard.OnDisconnect();
 	m_nObservedPublicIp = 0;
 
-	// #515: a probe-request client that drops after the request was sent
-	// counts as a failed UDP firewall test (eMule CUpDownClient::Disconnected
-	// with KS_FWCHECK_UDP). Unknown IPs are ignored inside the tester.
+	// A probe-request client that drops after the request was sent counts as a
+	// failed UDP firewall test (eMule CUpDownClient::Disconnected with
+	// KS_FWCHECK_UDP); one that never got that far is a cancelled test
+	// (KS_QUEUED_FWCHECK_UDP / KS_CONNECTING_FWCHECK_UDP). Unknown IPs / stale
+	// rounds are ignored inside the tester.
 	if (m_bUdpFwCheckRequested)
-		Kademlia.OnUdpFirewallCheckClientClosed(ntohl(m_pHost.sin_addr.s_addr));
+		Kademlia.OnUdpFirewallCheckClientClosed(ntohl(m_pHost.sin_addr.s_addr), m_nUdpFwCheckRound);
+	else
+		CancelUdpFirewallCheckClient();
+	m_bUdpFwCheckClient = FALSE;
+	m_nUdpFwCheckRound = 0;
 
 	if ( ( m_pDownloadTransfer ) && ( m_pDownloadTransfer->m_nState == dtsDownloading ) )
 	{
@@ -890,6 +898,11 @@ void CEDClient::OnRunEx(DWORD tNow)
 	if (m_oC2cCallbackGuard.IsExpired(tNow))
 		m_oC2cCallbackGuard.Clear();
 
+	// The dedicated test client is logged in, send the request (eMule
+	// ConnectionEstablished -> SendFirewallCheckUDPRequest).
+	if (m_bUdpFwCheckClient && !m_bUdpFwCheckRequested && IsOnline())
+		SendUdpFirewallCheckRequest();
+
 	// Already downloading or uploading
 	if ( m_pDownloadTransfer || m_pUploadTransfer )
 	{
@@ -912,6 +925,16 @@ void CEDClient::OnRunEx(DWORD tNow)
 				return;
 		}
 
+		// Dial the test contact the NODEFWCHECKUDP lookup picked. A failed dial
+		// is a cancelled test, the tester then asks the next candidate.
+		if (m_bUdpFwCheckClient && !m_bUdpFwCheckRequested)
+		{
+			if (Connect())
+				return;
+
+			CancelUdpFirewallCheckClient();
+		}
+
 		// A chat request was sent
 		if ( m_bOpenChat )
 		{
@@ -923,40 +946,50 @@ void CEDClient::OnRunEx(DWORD tNow)
 		// This client has no valid connections and should be removed.
 		Remove();
 	}
-	// #515: an idle connected Kad >= 6 client may fire our UDP firewall-check
-	// probe (eMule drives the same request over a dedicated KS_FWCHECK_UDP
-	// client; Envy reuses an existing idle session and never dials for it).
-	// The request latch is scoped to the tester round it fired in, so a
-	// fresh recheck round can ask this client again.
-	else if (IsOnline() && (!m_bUdpFwCheckRequested || m_nUdpFwCheckRound != Kademlia.UdpFirewallCheckRound()) && m_nEmKadVersion >= KAD_UDPFW_MIN_VERSION && m_nUDP != 0)
-	{
-		const DWORD nIpHost = ntohl(m_pHost.sin_addr.s_addr);
-		const DWORD nPublicIpHost = ntohl(Network.m_pHost.sin_addr.S_un.S_addr);
-		if (KadUdpFwCandidateEligible((BYTE)m_nEmKadVersion, m_nUDP, nIpHost, nPublicIpHost,
-		                              Kademlia.HasKadContactIp(nIpHost), false) &&
-		    Kademlia.WantsUdpFirewallCheckProbe() && Kademlia.BeginUdpFirewallCheckProbe(nIpHost, m_nUDP, tNow))
-		{
-			CEDPacket* pPacket = CEDPacket::New(ED2K_C2C_FWCHECKUDPREQ, ED2K_PROTOCOL_EMULE);
-			if (pPacket != NULL)
-			{
-				BYTE pBody[KAD_UDPFW_REQ_MIN_SIZE] = {};
-				// No UDP verify keys yet (#513 phase D): zero key, and the
-				// external Kad port is unknown until a lookup exists.
-				KadBuildUdpFwCheckRequest(pBody, (WORD)Settings.Connection.InPort, 0, 0);
-				pPacket->Write(pBody, KAD_UDPFW_REQ_MIN_SIZE);
+}
 
-				m_bUdpFwCheckRequested = TRUE;
-				m_nUdpFwCheckRound = Kademlia.UdpFirewallCheckRound();
-				Send(pPacket);
-				theApp.Message(MSG_DEBUG, L"[ED2K] Kad UDP firewall-check request sent to %s",
-				               (LPCTSTR)m_sAddress);
-			}
-			else
-			{
-				Kademlia.CancelUdpFirewallCheckProbe(nIpHost);
-			}
-		}
+// eMule SendFirewallCheckUDPRequest. The request is only sent to a client that
+// has nothing else going on and can answer it (Kad version 6 or newer, a Kad UDP
+// port); otherwise the test is cancelled so the tester can ask another contact.
+void CEDClient::SendUdpFirewallCheckRequest()
+{
+	const BOOL bBusy = m_pDownloadTransfer != NULL || m_pUploadTransfer != NULL;
+
+	if (!Kademlia.IsInitialized() || bBusy || m_nEmKadVersion < KAD_UDPFW_MIN_VERSION || m_nKadUDP == 0)
+	{
+		theApp.Message(MSG_DEBUG, L"[ED2K] Kad UDP firewall test with %s cancelled (busy=%d kad=%u kadUdp=%u)",
+		               (LPCTSTR)m_sAddress, bBusy ? 1 : 0, (unsigned)m_nEmKadVersion, (unsigned)m_nKadUDP);
+		CancelUdpFirewallCheckClient();
+		if (!bBusy)
+			Close();
+		return;
 	}
+
+	CEDPacket* pPacket = CEDPacket::New(ED2K_C2C_FWCHECKUDPREQ, ED2K_PROTOCOL_EMULE);
+	if (pPacket == NULL)
+	{
+		CancelUdpFirewallCheckClient();
+		return;
+	}
+
+	BYTE pBody[KAD_UDPFW_REQ_MIN_SIZE] = {};
+	// No UDP verify keys yet (#513 phase D): zero key, and the external Kad port is
+	// not discovered yet, so only the internal port is announced.
+	KadBuildUdpFwCheckRequest(pBody, (WORD)Settings.Connection.InPort, 0, 0);
+	pPacket->Write(pBody, KAD_UDPFW_REQ_MIN_SIZE);
+
+	m_bUdpFwCheckRequested = TRUE;
+	Send(pPacket);
+	theApp.Message(MSG_DEBUG, L"[ED2K] Kad UDP firewall-check request sent to %s", (LPCTSTR)m_sAddress);
+}
+
+// A queued or connecting test client that did not get to send its request.
+void CEDClient::CancelUdpFirewallCheckClient()
+{
+	if (m_bUdpFwCheckClient && !m_bUdpFwCheckRequested)
+		Kademlia.CancelUdpFirewallCheckProbe(ntohl(m_pHost.sin_addr.s_addr));
+	m_bUdpFwCheckClient = FALSE;
+	m_nUdpFwCheckRound = 0;
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -1359,7 +1392,7 @@ BOOL CEDClient::OnPacket(CEDPacket* pPacket)
 			Kademlia.OnTcpFirewallCheckAck(&m_pHost);
 			return TRUE;
 
-		// #515: a Kad-open node answers OP_FWCHECKUDPREQ by sending UDP
+		// A Kad-open node answers OP_FWCHECKUDPREQ by sending UDP
 		// KADEMLIA2_FIREWALLUDP probes to the requester's intern/extern port.
 		case ED2K_C2C_FWCHECKUDPREQ:
 			Kademlia.OnFirewallCheckUdpRequest(pPacket->GetCurrent(), pPacket->GetRemaining(), &m_pHost,
@@ -1545,7 +1578,10 @@ BOOL CEDClient::OnHello(CEDPacket* pPacket)
 			break;
 		case ED2K_CT_UDPPORTS:
 			if ( pTag.m_nType == ED2K_TAG_INT )
+			{
 				m_nUDP = (WORD)(pTag.m_nValue & 0x0000FFFF);
+				m_nKadUDP = (WORD)((pTag.m_nValue >> 16) & 0x0000FFFF);
+			}
 			break;
 		case ED2K_CT_VERSION:
 			if ( pTag.m_nType == ED2K_TAG_INT )

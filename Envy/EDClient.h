@@ -113,11 +113,14 @@ public:
 	Ed2kC2cCallbackConsumeGuard m_oC2cCallbackGuard;
 	DWORD m_nObservedPublicIp; // last accepted PUBLICIP_ANSWER (0 = none); not a global identity claim alone
 
-	// #515: this idle client already fired our Kad UDP firewall-check request
-	// (one 0xA7 per client per tester round; m_nUdpFwCheckRound scopes the
-	// latch to that round so a fresh recheck can ask again).
+	// Dedicated Kad UDP firewall-test client (eMule KS_QUEUED_FWCHECK_UDP ->
+	// KS_CONNECTING_FWCHECK_UDP -> KS_FWCHECK_UDP). CEDClients::OnRun creates it for
+	// a contact the NODEFWCHECKUDP lookup picked; it dials, and once the Hello
+	// exchange is done sends one OP_FWCHECKUDPREQ (m_bUdpFwCheckRequested).
+	BOOL m_bUdpFwCheckClient;
 	BOOL m_bUdpFwCheckRequested;
-	DWORD m_nUdpFwCheckRound;
+	DWORD m_nUdpFwCheckRound; // tester round captured at dial; stale closes must match
+	WORD m_nKadUDP;           // Kad UDP port from the Hello UDPPORTS tag (high word), 0 = none
 
 	BOOL		m_bOpenChat;
 	BOOL		m_bCommentSent;
@@ -148,6 +151,8 @@ protected:
 	void	DetachUpload();
 	void	NotifyDropped();
 	BOOL	OnLoggedIn();
+	void SendUdpFirewallCheckRequest();
+	void CancelUdpFirewallCheckClient();
 
 	CHostBrowser*	GetBrowser() const;
 	CDownloadSource* GetSource() const;			// Get download transfer source

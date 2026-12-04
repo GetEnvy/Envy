@@ -6,9 +6,15 @@
 // Pure helpers shared by CKademlia/CEDClient and EnvyTests. No MFC windows,
 // no sockets.
 //
-// Wire reference (eMule Community, irwir/eMule master @ 88a8c8f):
-//   opcodes.h:618  KADEMLIA2_FIREWALLUDP 0x62  <errorcode [1]><UDPPort_Used [2]>
-//   opcodes.h:282  OP_FWCHECKUDPREQ 0xA7  <Inter_Port 2><Extern_Port 2><KadUDPKey 4>
+// Wire reference. The maintained clients are emulebb/emulebb @ e854150
+// (srchybrid/, MFC, the eMule line Envy follows) and amule-org/amule @ 87baca4
+// (src/); irwir/eMule is no longer maintained (master is the 2016 "Initial"
+// commit 88a8c8f) and is not a source for new work. Both maintained clients run
+// the same flow; aMule adds a second-tester confirmation before an open verdict
+// replaces a firewalled one (UDPFirewallTester.cpp SetUDPFWCheckResult), which
+// Envy does not implement.
+//   opcodes.h  KADEMLIA2_FIREWALLUDP 0x62  <errorcode [1]><UDPPort_Used [2]>
+//   opcodes.h  OP_FWCHECKUDPREQ 0xA7  <Inter_Port 2><Extern_Port 2><KadUDPKey 4>
 //                  (*Support required for Kadversion >= 6)
 //   KademliaUDPListener.cpp Process_KADEMLIA2_FIREWALLUDP: packets shorter
 //   than 3 bytes are rejected; the incoming port must equal our intern or
@@ -31,11 +37,18 @@
 //   - UDP verify keys are phase D (#513): probes and requests are sent
 //     unencrypted with a zero key. eMule answers unencrypted when the
 //     requester key is zero, so framing stays interoperable either way.
-//   - eMule acquires fresh-IP test clients from a NODEFWCHECKUDP Kad lookup
-//     and creates new TCP connections for them. Envy selects eligible idle
-//     clients from its existing client pool (kad >= 6, idle, UDP port known,
-//     endpoint absent from the routing zone) and never opens a connection
-//     just for the test. The wire and the state machine are unchanged.
+//   - Fresh-IP test clients come from a NODEFWCHECKUDP lookup exactly as in
+//     eMuleBB (SearchManager.cpp FindNodeFWCheckUDP, KademliaUDPListener.cpp
+//     Process_KADEMLIA2_RES -> AddPossibleTestContact, UDPFirewallTester.cpp
+//     QueryNextClient, ClientList.cpp DoRequestFirewallCheckUDP): a lookup for
+//     a random target, contacts that answer are NOT added to the routing
+//     table, and each eligible one gets its own outbound TCP connection that
+//     sends 0xA7 once the Hello exchange is done. The test clock starts when
+//     the lookup starts. Deviations: the lookup asks the three closest known
+//     contacts once (eMule's iteration is crippled the same way: found
+//     contacts are never queried), with at most three lookups per round at
+//     60 s spacing when none of the answers produced a candidate; the extern
+//     Kad port is not discovered yet, so 0xA7 carries extern port 0.
 //   - The used-client history is capped (eMule keeps it unbounded); entries
 //     rotate so the no-repeat-per-IP rule still holds for the recent past.
 //   - TCP and UDP firewall states stay distinct. Nothing here flips
@@ -78,6 +91,16 @@ constexpr BYTE KAD_UDPFW_ERROR_BIASED = 1;
 constexpr unsigned KAD_UDPFW_RESULT_PER_MINUTE = 4;
 // Bounded used-client history (eMule: unbounded CList; Envy discipline caps).
 constexpr size_t KAD_UDPFW_MAX_USED_CLIENTS = 8;
+
+// NODEFWCHECKUDP lookup (eMule SearchManager.cpp FindNodeFWCheckUDP,
+// Defines.h ALPHA_QUERY = 3, SEARCHNODE_LIFETIME = 45 s).
+constexpr size_t KAD_UDPFW_SEARCH_ALPHA = 3;
+constexpr DWORD KAD_UDPFW_SEARCH_LIFETIME_MS = 45 * 1000;
+// Envy-only: re-run the lookup when the previous one yielded no candidate.
+constexpr DWORD KAD_UDPFW_SEARCH_RETRY_MS = 60 * 1000;
+constexpr unsigned KAD_UDPFW_MAX_SEARCHES_PER_ROUND = 3;
+// Candidate list filled from lookup answers (eMule: unbounded CList, newest first).
+constexpr size_t KAD_UDPFW_MAX_POSSIBLE = 24;
 
 enum class KadUdpFwParseStatus : BYTE
 {
@@ -215,6 +238,17 @@ inline bool KadUdpFwCandidateEligible(
 	return true;
 }
 
+// A contact an UDP firewall lookup answer reported (eMule CContact in
+// m_liPossibleTestClients). Host byte order IP, as KadContact.
+struct KadUdpFwPossible
+{
+	BYTE id[16] = {};
+	DWORD ipHost = 0;
+	WORD udpPort = 0;
+	WORD tcpPort = 0;
+	BYTE version = 0;
+};
+
 enum class KadUdpFwResultStatus : BYTE
 {
 	Accepted = 0, // consumed; round continues (or was cancelled and re-asks)
@@ -247,6 +281,7 @@ public:
 		m_lastRecheck = 0;
 		m_running = 0;
 		m_finished = 0;
+		ClearSearch();
 		ClearUsed();
 		++m_round;
 	}
@@ -279,6 +314,7 @@ public:
 		m_verified = (m_verified && !setUnverified);
 		m_lastRecheck = now;
 		m_state = KadUdpFirewallState::Testing;
+		ClearSearch();
 		ClearUsed();
 		++m_round;
 	}
@@ -328,6 +364,110 @@ public:
 		return IsRunning() && (m_running + m_finished) < KAD_UDPFW_CLIENTS_TO_ASK;
 	}
 
+	// ---- NODEFWCHECKUDP lookup and candidate list (eMule CUDPFirewallTester) ----
+
+	// True when a lookup for fresh test contacts should start now: the first
+	// one of a round as soon as the round runs (eMule Connected() /
+	// ReCheckFirewallUDP), later ones only when no answer has produced a
+	// candidate yet, no probe is in flight, and the retry spacing passed.
+	bool WantsNodeSearch(DWORD now) const
+	{
+		if (!IsRunning())
+			return false;
+		if (!m_searchStarted)
+			return true;
+		if (m_searchCount >= KAD_UDPFW_MAX_SEARCHES_PER_ROUND)
+			return false;
+		if (!NeedsProbeRequests() || m_possibleCount != 0 || m_running != 0)
+			return false;
+		return KadTickElapsed(now, m_lastSearchAt, KAD_UDPFW_SEARCH_RETRY_MS);
+	}
+
+	// The first lookup of a round starts the timeout clock (eMule Connected()
+	// sets m_dwTestStart together with FindNodeFWCheckUDP).
+	void NoteNodeSearchStarted(DWORD now)
+	{
+		++m_searchCount;
+		m_searchStarted = true;
+		m_lastSearchAt = now;
+		if (m_searchCount == 1)
+		{
+			m_testStart = now;
+			m_timedOut = false;
+			if (m_state == KadUdpFirewallState::Unknown)
+				m_state = KadUdpFirewallState::Testing;
+		}
+	}
+
+	// True while the lookup that NoteNodeSearchStarted recorded may still deliver answers.
+	bool NodeSearchActive(DWORD now) const
+	{
+		return IsRunning() && m_searchStarted && !KadTickElapsed(now, m_lastSearchAt, KAD_UDPFW_SEARCH_LIFETIME_MS);
+	}
+
+	// eMule AddPossibleTestContact: newest first, "no checks in advance" (the
+	// eligibility rules run when a contact is taken). Envy adds a per-IP
+	// duplicate check and a bound. Returns true when the contact was queued.
+	bool AddPossible(const KadUdpFwPossible& contact)
+	{
+		if (!IsRunning() || contact.ipHost == 0)
+			return false;
+		for (size_t i = 0; i < m_possibleCount; ++i)
+		{
+			if (m_possible[i].ipHost == contact.ipHost)
+				return false;
+		}
+		size_t keep = m_possibleCount;
+		if (keep >= KAD_UDPFW_MAX_POSSIBLE)
+			keep = KAD_UDPFW_MAX_POSSIBLE - 1; // the oldest falls off
+		for (size_t i = keep; i > 0; --i)
+			m_possible[i] = m_possible[i - 1];
+		m_possible[0] = contact;
+		m_possibleCount = keep + 1;
+		return true;
+	}
+
+	size_t PossibleCount() const { return m_possibleCount; }
+	unsigned SearchCount() const { return m_searchCount; }
+
+	// eMule QueryNextClient: take candidates until one passes and its client
+	// could be created, register it as a running probe and return true. The
+	// rules are the eMule ones: Kad version 6 or newer, not ourselves (IP or
+	// Kad ID), never asked before, absent from the routing zone. Envy also
+	// needs a TCP port to dial. dial(contact) hands the contact to the client
+	// layer (eMule DoRequestFirewallCheckUDP) and returns false when no
+	// client can be made; the contact is then dropped and the next one tried.
+	template<class InRoutingZone, class Dial>
+	bool QueryNextClient(DWORD now, DWORD ownIpHost, const BYTE* ownId16, InRoutingZone inRoutingZone, Dial dial)
+	{
+		if (!NeedsProbeRequests())
+			return false;
+		while (m_possibleCount != 0)
+		{
+			const KadUdpFwPossible c = m_possible[0];
+			for (size_t i = 1; i < m_possibleCount; ++i)
+				m_possible[i - 1] = m_possible[i];
+			--m_possibleCount;
+			m_possible[m_possibleCount] = KadUdpFwPossible{};
+
+			if (c.tcpPort == 0)
+				continue;
+			if (ownId16 != nullptr && memcmp(c.id, ownId16, 16) == 0)
+				continue;
+			if (!KadUdpFwCandidateEligible(c.version, c.udpPort, c.ipHost, ownIpHost, inRoutingZone(c.ipHost), AlreadyRequested(c.ipHost)))
+				continue;
+			if (!BeginProbeRequest(c.ipHost, now))
+				continue;
+			if (!dial(c))
+			{
+				CancelProbeRequest(c.ipHost);
+				continue;
+			}
+			return true;
+		}
+		return false;
+	}
+
 	bool AlreadyRequested(DWORD ipHost) const
 	{
 		for (size_t i = 0; i < KAD_UDPFW_MAX_USED_CLIENTS; ++i)
@@ -362,6 +502,7 @@ public:
 		*slot = KadUdpFwUsedClient{};
 		slot->ipHost = ipHost;
 		slot->requestedAt = now;
+		slot->round = m_round;
 		slot->occupied = true;
 		++m_running;
 		// The first real request of a round starts the timeout clock.
@@ -418,6 +559,7 @@ public:
 			m_finished = KAD_UDPFW_CLIENTS_TO_ASK;
 			m_running = 0;
 			m_testStart = 0;
+			ClearPossible(); // eMule: m_possibleTestClients.clear(), used list kept
 			return KadUdpFwResultStatus::Succeeded;
 		}
 
@@ -428,15 +570,24 @@ public:
 			m_timedOut = false;
 			m_testStart = 0;
 			m_lastRecheck = now;
+			ClearPossible();
 			return KadUdpFwResultStatus::Failed;
 		}
 		return KadUdpFwResultStatus::Accepted;
 	}
 
 	// eMule Disconnected() with KS_FWCHECK_UDP: the probe-request connection
-	// dropped after the request was sent — a valid failed test.
-	KadUdpFwResultStatus OnProbeClientClosed(DWORD ipHost, DWORD now)
+	// dropped after the request was sent — a valid failed test. The round id
+	// captured when the client was dialed must still match: after ReCheck the
+	// same IP may be asked again, and a late close from the previous client
+	// must not finish the fresh probe.
+	KadUdpFwResultStatus OnProbeClientClosed(DWORD ipHost, DWORD probeRound, DWORD now)
 	{
+		KadUdpFwUsedClient* slot = FindUsed(ipHost);
+		if (slot == nullptr)
+			return KadUdpFwResultStatus::Unrequested;
+		if (slot->round != probeRound)
+			return KadUdpFwResultStatus::Unrequested;
 		return OnProbeResult(ipHost, false, false, now);
 	}
 
@@ -480,6 +631,7 @@ private:
 	{
 		DWORD ipHost = 0;
 		DWORD requestedAt = 0;
+		DWORD round = 0;
 		bool answered = false;
 		bool succeeded = false;
 		bool occupied = false;
@@ -495,6 +647,26 @@ private:
 	DWORD m_round = 0; // defined before Reset(); Reset()/ReCheck() bump it
 	size_t m_running;
 	size_t m_finished;
+	KadUdpFwPossible m_possible[KAD_UDPFW_MAX_POSSIBLE];
+	size_t m_possibleCount = 0;
+	bool m_searchStarted = false;
+	unsigned m_searchCount = 0;
+	DWORD m_lastSearchAt = 0;
+
+	void ClearPossible()
+	{
+		for (size_t i = 0; i < KAD_UDPFW_MAX_POSSIBLE; ++i)
+			m_possible[i] = KadUdpFwPossible{};
+		m_possibleCount = 0;
+	}
+
+	void ClearSearch()
+	{
+		ClearPossible();
+		m_searchStarted = false;
+		m_searchCount = 0;
+		m_lastSearchAt = 0;
+	}
 
 	void ClearUsed()
 	{

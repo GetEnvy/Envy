@@ -23,6 +23,7 @@
 #include "EDClient.h"
 #include "EDPacket.h"
 #include "Ed2kLockOrder.h"
+#include "Kademlia.h"
 #include "Transfers.h"
 
 #include "Network.h"
@@ -365,6 +366,42 @@ void CEDClients::OnRun()
 		CEDClient* pNext = pClient->m_pEdNext;
 		pClient->OnRunEx( tNow );
 		pClient = pNext;
+	}
+
+	// Open the dedicated outbound connection for every UDP firewall-test contact
+	// the NODEFWCHECKUDP lookup picked (eMule DoRequestFirewallCheckUDP creates a
+	// KS_QUEUED_FWCHECK_UDP client). CKademlia only queues the contact so the Kad
+	// layer never reaches into the client pool.
+	CKademlia::KadUdpFwDial oFwDial;
+	while (Kademlia.TakePendingUdpFwDial(oFwDial))
+	{
+		IN_ADDR pFwAddress = {};
+		pFwAddress.S_un.S_addr = htonl(oFwDial.ipHost);
+
+		if (KadIpv4IsRfc1918OrLinkLocal(oFwDial.ipHost) || Security.IsDenied(&pFwAddress))
+		{
+			Kademlia.CancelUdpFirewallCheckProbe(oFwDial.ipHost);
+			continue;
+		}
+
+		// eMule IsIPAlreadyKnown: an IP we already deal with would bias the test.
+		if (GetByIP(&pFwAddress) != NULL)
+		{
+			Kademlia.CancelUdpFirewallCheckProbe(oFwDial.ipHost);
+			continue;
+		}
+
+		CEDClient* pFwClient = Connect(pFwAddress.S_un.S_addr, oFwDial.tcpPort, NULL, 0, Hashes::Guid());
+		if (pFwClient == NULL || pFwClient->IsValid() || pFwClient->m_pDownloadTransfer || pFwClient->m_pUploadTransfer)
+		{
+			Kademlia.CancelUdpFirewallCheckProbe(oFwDial.ipHost);
+			continue;
+		}
+
+		pFwClient->m_bUdpFwCheckClient = TRUE;
+		pFwClient->m_nUdpFwCheckRound = oFwDial.probeRound;
+		theApp.Message(MSG_DEBUG, L"[ED2K] Kad UDP firewall test connect queued for %s:%u",
+		               (LPCTSTR)CString(inet_ntoa(pFwAddress)), (unsigned)oFwDial.tcpPort);
 	}
 
 	m_tLastRun = tNow;

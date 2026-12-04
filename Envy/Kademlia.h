@@ -169,16 +169,25 @@ public:
 	KadUdpFirewallState GetUdpFirewallState() const { return m_udpFirewall.State(); }
 	DWORD GetObservedPublicIp() const { return m_firewall.PublicIpHost(); }
 
-	// UDP firewall tester (#515). Result handling runs on the datagram path
-	// with the Kad lock already held; probe-request plumbing is called from
-	// the client (Transfers) side and locks internally.
+	// UDP firewall tester. Result handling runs on the datagram path with the
+	// Kad lock already held; probe-request plumbing is called from the client
+	// (Transfers) side and locks internally.
 	void OnFirewallUdpResult(const SOCKADDR_IN* pHost, CEDPacket* pPacket);
 	void OnFirewallCheckUdpRequest(const BYTE* pPayload, size_t nLen, const SOCKADDR_IN* pHost,
 	                               bool requesterKnownToTransfers);
-	bool WantsUdpFirewallCheckProbe();
-	bool BeginUdpFirewallCheckProbe(DWORD ipHost, WORD kadUdpPort, DWORD now);
+	// A test contact picked by the NODEFWCHECKUDP lookup that still needs its own
+	// outbound eDonkey connection. CKademlia only queues it; CEDClients::OnRun
+	// takes it and dials (the Kad layer never reaches into the client pool, the
+	// same hand-over as the buddy contact).
+	struct KadUdpFwDial
+	{
+		DWORD ipHost = 0;
+		WORD tcpPort = 0;
+		DWORD probeRound = 0;
+	};
+	bool TakePendingUdpFwDial(KadUdpFwDial& out);
 	void CancelUdpFirewallCheckProbe(DWORD ipHost);
-	void OnUdpFirewallCheckClientClosed(DWORD ipHost);
+	void OnUdpFirewallCheckClientClosed(DWORD ipHost, DWORD probeRound);
 	bool HasKadContactIp(DWORD ipHost);
 	// Advisory round id of the UDP firewall tester (bumped on kad start,
 	// recheck, and port change). Lock-free read is intentional: a caller
@@ -279,11 +288,31 @@ private:
 	void MaybeStartFirewallChecks();
 	void CollectFirewallCheckCandidates(KadFwPeerCandidate* out, size_t outMax, size_t& outCount) const;
 	KadFirewallCheck m_firewall;
-	// UDP firewall tester (#515); state machine + framing live in
+	// UDP firewall tester; state machine + framing live in
 	// KadUdpFirewallTester.h, probes ride the Kad UDP socket.
 	KadUdpFirewallTester m_udpFirewall;
 	void SendFirewallUdpProbe(DWORD ipHost, WORD port, BYTE errorCode);
 	bool RoutingZoneHasIp(DWORD ipHost);
+	// NODEFWCHECKUDP lookup (eMule SearchManager FindNodeFWCheckUDP): a random
+	// target, answers feed the tester's candidate list instead of the routing
+	// table.
+	void ProcessUdpFirewallTest(DWORD now);
+	void StartUdpFirewallNodeSearch(DWORD now);
+	void QueryNextUdpFirewallClient(DWORD now);
+	void ClearPendingUdpFwDials();
+	bool IsUdpFirewallSearchTarget(const KadId& targetId, DWORD now) const;
+	void RememberUdpFirewallSearchTarget(const KadId& targetId, DWORD now);
+	void ExpireUdpFirewallSearchTargets(DWORD now);
+	static constexpr size_t KAD_UDPFW_SEARCH_TARGET_SLOTS = 4;
+	struct KadUdpFwSearchTarget
+	{
+		KadId id = {};
+		DWORD startedAt = 0;
+		bool occupied = false;
+	};
+	KadUdpFwSearchTarget m_udpFwSearchTargets[KAD_UDPFW_SEARCH_TARGET_SLOTS];
+	KadId m_udpFwSearchTarget = {};
+	std::vector<KadUdpFwDial> m_pendingUdpFwDials;
 	KadInboundLimiter m_inboundLimiter;
 	// Aggregate HELLO diagnostics (counts only), logged once a minute by LogHelloStatus().
 	uint32_t m_helloReqSent = 0, m_helloSendFailed = 0;

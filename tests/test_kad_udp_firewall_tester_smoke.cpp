@@ -3,8 +3,9 @@
 //
 // Deterministic tests for the Kad2 UDP firewall tester (#515).
 // Pure helpers only — no CKademlia, no live network, no Sleep().
-// Wire oracle: eMule Community opcodes.h / KademliaUDPListener.cpp /
-// UDPFirewallTester.cpp / BaseClient.cpp (see KadUdpFirewallTester.h).
+// Oracle: emulebb/emulebb @ e854150 and amule-org/amule @ 87baca4, srchybrid|src
+// opcodes.h / KademliaUDPListener.cpp / UDPFirewallTester.cpp / BaseClient.cpp /
+// ClientList.cpp (see KadUdpFirewallTester.h).
 //
 // This file is part of Envy (getenvy.com) (C) 2016-2026
 //
@@ -13,6 +14,7 @@
 #include "../Envy/KadUdpFirewallTester.h"
 
 #include <cstring>
+#include <vector>
 
 static const DWORD kPeerA = 0x08080808u; // 8.8.8.8
 static const DWORD kPeerB = 0x09090909u; // 9.9.9.9
@@ -250,7 +252,7 @@ static bool test_udpfw_duplicate_result_ignored()
 static bool test_udpfw_client_closed_counts_failure()
 {
 	KadUdpFirewallTester t = make_running(1000);
-	if (t.OnProbeClientClosed(kPeerA, 1100) != KadUdpFwResultStatus::Accepted)
+	if (t.OnProbeClientClosed(kPeerA, t.Round(), 1100) != KadUdpFwResultStatus::Accepted)
 		return false;
 	// The remaining client answers success: round still opens.
 	if (t.OnProbeResult(kPeerB, true, false, 1200) != KadUdpFwResultStatus::Succeeded)
@@ -373,6 +375,248 @@ static bool test_udpfw_result_status_values_distinct()
 	return KadUdpFwResultStatus::Accepted != KadUdpFwResultStatus::Unrequested && KadUdpFwResultStatus::Unrequested != KadUdpFwResultStatus::Duplicate && KadUdpFwResultStatus::Duplicate != KadUdpFwResultStatus::NotRunning && KadUdpFwResultStatus::NotRunning != KadUdpFwResultStatus::Cancelled && KadUdpFwResultStatus::Cancelled != KadUdpFwResultStatus::Failed && KadUdpFwResultStatus::Failed != KadUdpFwResultStatus::Succeeded;
 }
 
+// ---- NODEFWCHECKUDP lookup and candidate acquisition (eMuleBB UDPFirewallTester.cpp) ----
+
+static const BYTE kOwnId[16] = { 0xA0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+
+static KadUdpFwPossible make_possible(DWORD ip, BYTE version = 8, WORD tcp = 4662, BYTE idByte = 0x11)
+{
+	KadUdpFwPossible c;
+	memset(c.id, idByte, sizeof(c.id));
+	c.ipHost = ip;
+	c.udpPort = kUdp;
+	c.tcpPort = tcp;
+	c.version = version;
+	return c;
+}
+
+static bool test_udpfw_search_is_wanted_once_per_round()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(1000);
+	if (!t.WantsNodeSearch(1000))
+		return false; // eMule Connected(): start the lookup as soon as Kad is up
+	t.NoteNodeSearchStarted(1000);
+	// The timeout clock now runs even though no probe request exists yet
+	// (eMule sets m_dwTestStart together with FindNodeFWCheckUDP).
+	if (t.TestStart() != 1000 || t.State() != KadUdpFirewallState::Testing)
+		return false;
+	if (t.WantsNodeSearch(1000 + KAD_UDPFW_SEARCH_RETRY_MS - 1))
+		return false;
+	// ReCheck owes a new lookup (eMule ReCheckFirewallUDP).
+	t.ReCheck(5000, false);
+	return t.WantsNodeSearch(5000);
+}
+
+static bool test_udpfw_search_retry_only_without_candidates()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(1000);
+	t.NoteNodeSearchStarted(1000);
+	if (!t.WantsNodeSearch(1000 + KAD_UDPFW_SEARCH_RETRY_MS))
+		return false; // nothing came back: ask again
+	t.NoteNodeSearchStarted(1000 + KAD_UDPFW_SEARCH_RETRY_MS);
+	// The retry must not move the timeout clock.
+	if (t.TestStart() != 1000)
+		return false;
+	// A pending candidate means the answers are still being worked off.
+	t.AddPossible(make_possible(kPeerA));
+	if (t.WantsNodeSearch(1000 + 3 * KAD_UDPFW_SEARCH_RETRY_MS))
+		return false;
+	// An in-flight probe also blocks another lookup (search budget).
+	KadUdpFirewallTester inflight;
+	inflight.OnKadStart(2000);
+	inflight.NoteNodeSearchStarted(2000);
+	if (!inflight.BeginProbeRequest(kPeerA, 2010))
+		return false;
+	if (inflight.WantsNodeSearch(2000 + KAD_UDPFW_SEARCH_RETRY_MS))
+		return false;
+	inflight.CancelProbeRequest(kPeerA);
+	if (!inflight.WantsNodeSearch(2000 + KAD_UDPFW_SEARCH_RETRY_MS))
+		return false;
+	// Bounded: three lookups per round.
+	KadUdpFirewallTester u;
+	u.OnKadStart(0);
+	for (unsigned i = 0; i < KAD_UDPFW_MAX_SEARCHES_PER_ROUND; ++i)
+	{
+		if (!u.WantsNodeSearch(i * KAD_UDPFW_SEARCH_RETRY_MS))
+			return false;
+		u.NoteNodeSearchStarted(i * KAD_UDPFW_SEARCH_RETRY_MS);
+	}
+	return !u.WantsNodeSearch(10 * KAD_UDPFW_SEARCH_RETRY_MS);
+}
+
+static bool test_udpfw_stale_close_wrong_round_ignored()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(1000);
+	const DWORD round1 = t.Round();
+	if (!t.BeginProbeRequest(kPeerA, 1010))
+		return false;
+	t.ReCheck(2000, false);
+	if (!t.BeginProbeRequest(kPeerA, 2010))
+		return false;
+	// Late close from the previous round must not finish the fresh probe.
+	if (t.OnProbeClientClosed(kPeerA, round1, 2020) != KadUdpFwResultStatus::Unrequested)
+		return false;
+	return t.RunningCount() == 1 && t.FinishedCount() == 0;
+}
+
+static bool test_udpfw_search_stops_when_round_finished()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(1000);
+	t.NoteNodeSearchStarted(1000);
+	t.AddPossible(make_possible(kPeerA));
+	t.AddPossible(make_possible(kPeerB));
+	if (!t.QueryNextClient(1010, 0, kOwnId, [](DWORD)
+	                       { return false; }, [](const KadUdpFwPossible&)
+	                       { return true; }))
+		return false;
+	if (t.OnProbeResult(kPeerB, true, false, 1020) != KadUdpFwResultStatus::Succeeded)
+		return false;
+	// Open verdict: no more lookups, no more candidates (eMule clears the
+	// possible list and cancels the search, the used list stays).
+	return !t.WantsNodeSearch(1000 + 10 * KAD_UDPFW_SEARCH_RETRY_MS) && t.PossibleCount() == 0 && !t.AddPossible(make_possible(kPeerC)) && !t.NodeSearchActive(1030);
+}
+
+static bool test_udpfw_search_lifetime()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(1000);
+	if (t.NodeSearchActive(1000))
+		return false;
+	t.NoteNodeSearchStarted(1000);
+	return t.NodeSearchActive(1000 + KAD_UDPFW_SEARCH_LIFETIME_MS - 1) && !t.NodeSearchActive(1000 + KAD_UDPFW_SEARCH_LIFETIME_MS);
+}
+
+static bool test_udpfw_possible_newest_first_bounded_deduped()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(0);
+	if (!t.AddPossible(make_possible(kPeerA)) || !t.AddPossible(make_possible(kPeerB)))
+		return false;
+	if (t.AddPossible(make_possible(kPeerA)))
+		return false; // same IP twice
+	if (t.AddPossible(make_possible(0)))
+		return false;
+	// Newest first: B is taken before A (eMule AddHead + RemoveHead).
+	DWORD first = 0;
+	t.QueryNextClient(10, 0, kOwnId, [](DWORD)
+	                  { return false; }, [&](const KadUdpFwPossible& c)
+	                  {
+		first = c.ipHost;
+		return true; });
+	if (first != kPeerB)
+		return false;
+	// Bounded: the oldest falls off once the list is full.
+	KadUdpFirewallTester u;
+	u.OnKadStart(0);
+	for (DWORD i = 0; i < KAD_UDPFW_MAX_POSSIBLE + 5; ++i)
+		u.AddPossible(make_possible(0x0A000000u + i + 1));
+	return u.PossibleCount() == KAD_UDPFW_MAX_POSSIBLE;
+}
+
+static bool test_udpfw_query_next_applies_emule_rules()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(0);
+	const DWORD ownIp = 0x0B0B0B0Bu;
+	// Newest first, so add the winner last... it must be reached after every rejected one.
+	t.AddPossible(make_possible(kPeerC));    // the one that passes
+	t.AddPossible(make_possible(kPeerA, 5)); // Kad version 5: no UDP firewall check
+	t.AddPossible(make_possible(ownIp));     // ourselves by IP
+	KadUdpFwPossible self = make_possible(0x0C0C0C0Cu);
+	memcpy(self.id, kOwnId, 16);
+	t.AddPossible(self);                             // ourselves by Kad ID
+	t.AddPossible(make_possible(0x0D0D0D0Du, 8, 0)); // no TCP port to dial
+	t.AddPossible(make_possible(0x0E0E0E0Eu));       // already in the routing zone
+	std::vector<DWORD> dialed;
+	const bool ok = t.QueryNextClient(
+	    100, ownIp, kOwnId, [](DWORD ip)
+	    { return ip == 0x0E0E0E0Eu; }, [&](const KadUdpFwPossible& c)
+	    {
+		    dialed.push_back(c.ipHost);
+		    return true; });
+	return ok && dialed.size() == 1 && dialed[0] == kPeerC && t.RunningCount() == 1 && t.AlreadyRequested(kPeerC) && t.PossibleCount() == 0;
+}
+
+static bool test_udpfw_query_next_dial_failure_frees_slot_and_tries_next()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(0);
+	t.AddPossible(make_possible(kPeerB));
+	t.AddPossible(make_possible(kPeerA)); // taken first, its client cannot be made
+	const bool ok = t.QueryNextClient(
+	    100, 0, kOwnId, [](DWORD)
+	    { return false; }, [](const KadUdpFwPossible& c)
+	    { return c.ipHost != kPeerA; });
+	// A failed dial is not a used client (eMule DoRequestFirewallCheckUDP false):
+	// no slot, no running count, and the IP may be offered again later.
+	return ok && t.RunningCount() == 1 && !t.AlreadyRequested(kPeerA) && t.AlreadyRequested(kPeerB);
+}
+
+static bool test_udpfw_query_next_never_exceeds_clients_to_ask()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(0);
+	t.AddPossible(make_possible(kPeerA));
+	t.AddPossible(make_possible(kPeerB));
+	t.AddPossible(make_possible(kPeerC));
+	unsigned dials = 0;
+	auto none = [](DWORD)
+	{ return false; };
+	auto dial = [&](const KadUdpFwPossible&)
+	{
+		++dials;
+		return true;
+	};
+	while (t.QueryNextClient(100, 0, kOwnId, none, dial))
+	{
+	}
+	if (dials != KAD_UDPFW_CLIENTS_TO_ASK || t.NeedsProbeRequests())
+		return false;
+	// A cancelled test frees its slot and the next waiting candidate is used.
+	t.CancelProbeRequest(kPeerC);
+	t.AddPossible(make_possible(0x0F0F0F0Fu));
+	return t.QueryNextClient(200, 0, kOwnId, none, dial) && dials == 3;
+}
+
+static bool test_udpfw_query_next_skips_ips_of_earlier_rounds_only_within_round()
+{
+	KadUdpFirewallTester t;
+	t.OnKadStart(0);
+	t.AddPossible(make_possible(kPeerA));
+	auto none = [](DWORD)
+	{ return false; };
+	auto yes = [](const KadUdpFwPossible&)
+	{ return true; };
+	if (!t.QueryNextClient(10, 0, kOwnId, none, yes))
+		return false;
+	// Same IP again in the same round: refused (never ask an IP twice).
+	t.AddPossible(make_possible(kPeerA));
+	if (t.QueryNextClient(20, 0, kOwnId, none, yes))
+		return false;
+	// ReCheck clears the history, so the next round may use it again.
+	t.ReCheck(30, false);
+	t.AddPossible(make_possible(kPeerA));
+	return t.QueryNextClient(40, 0, kOwnId, none, yes);
+}
+
+static bool test_udpfw_timeout_runs_from_search_start_without_any_probe()
+{
+	// No candidate ever turned up: eMule still reports firewalled (unverified)
+	// six minutes after the lookup started when TCP is firewalled.
+	KadUdpFirewallTester t;
+	t.OnKadStart(1000);
+	t.NoteNodeSearchStarted(1000);
+	t.OnTimer(1000 + KAD_UDPFW_TEST_TIMEOUT_MS - 1, true);
+	if (t.IsFirewalledUdp(false))
+		return false;
+	t.OnTimer(1000 + KAD_UDPFW_TEST_TIMEOUT_MS, true);
+	return t.IsFirewalledUdp(false) && !t.IsVerified();
+}
+
 void register_kad_udp_firewall_tester_smoke_tests(TestSuite& suite)
 {
 	suite.add_test("kad_udpfw_result_exact_3", test_udpfw_result_exact_3);
@@ -409,6 +653,17 @@ void register_kad_udp_firewall_tester_smoke_tests(TestSuite& suite)
 	suite.add_test("kad_udpfw_stop_resets", test_udpfw_stop_resets_everything);
 	suite.add_test("kad_udpfw_tcp_independent", test_udpfw_tcp_state_independent);
 	suite.add_test("kad_udpfw_status_distinct", test_udpfw_result_status_values_distinct);
+	suite.add_test("kad_udpfw_search_once_per_round", test_udpfw_search_is_wanted_once_per_round);
+	suite.add_test("kad_udpfw_search_retry", test_udpfw_search_retry_only_without_candidates);
+	suite.add_test("kad_udpfw_stale_close_wrong_round", test_udpfw_stale_close_wrong_round_ignored);
+	suite.add_test("kad_udpfw_search_stops_when_done", test_udpfw_search_stops_when_round_finished);
+	suite.add_test("kad_udpfw_search_lifetime", test_udpfw_search_lifetime);
+	suite.add_test("kad_udpfw_possible_list", test_udpfw_possible_newest_first_bounded_deduped);
+	suite.add_test("kad_udpfw_query_next_rules", test_udpfw_query_next_applies_emule_rules);
+	suite.add_test("kad_udpfw_query_next_dial_failure", test_udpfw_query_next_dial_failure_frees_slot_and_tries_next);
+	suite.add_test("kad_udpfw_query_next_cap", test_udpfw_query_next_never_exceeds_clients_to_ask);
+	suite.add_test("kad_udpfw_query_next_round_history", test_udpfw_query_next_skips_ips_of_earlier_rounds_only_within_round);
+	suite.add_test("kad_udpfw_timeout_from_search_start", test_udpfw_timeout_runs_from_search_start_without_any_probe);
 }
 
 ENVY_REGISTER_TEST_MODULE(register_kad_udp_firewall_tester_smoke_tests);
