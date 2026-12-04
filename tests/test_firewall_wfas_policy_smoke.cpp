@@ -49,3 +49,5 @@ void register_firewall_wfas_policy_smoke_tests( TestSuite& suite )
 	suite.add_test( "wfas_exceptions_private_allows", test_wfas_exceptions_private_allows );
 	suite.add_test( "wfas_exceptions_mixed_active_blocks", test_wfas_exceptions_mixed_active_blocks );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_firewall_wfas_policy_smoke_tests);

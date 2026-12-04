@@ -623,3 +623,5 @@ void register_bootstrap_catalog_smoke_tests( TestSuite& suite )
 	suite.add_test( "bootstrap_required_g1_udp_category", test_unrelated_gwcs_do_not_replace_g1_udp_bootstrap );
 	suite.add_test( "bootstrap_legacy_g1_cache_needs_udp_top_up", test_legacy_g1_cache_needs_udp_top_up );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_bootstrap_catalog_smoke_tests);

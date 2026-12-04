@@ -58,3 +58,5 @@ void register_remote_password_policy_smoke_tests( TestSuite& suite )
 	suite.add_test( "remote_needs_rehash_legacy_and_fallback", test_remote_needs_rehash_legacy_and_fallback );
 	suite.add_test( "remote_pbkdf2_prefix_no_rehash", test_remote_pbkdf2_prefix_no_rehash );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_remote_password_policy_smoke_tests);

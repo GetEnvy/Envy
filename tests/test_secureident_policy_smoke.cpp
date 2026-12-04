@@ -125,3 +125,5 @@ void register_secureident_policy_smoke_tests(TestSuite& suite)
 	suite.add_test("ed2k_transfer_without_secureident", test_ed2k_transfer_without_secureident);
 	suite.add_test("secureident_malformed_lengths_rejected", test_secureident_malformed_lengths_rejected);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_secureident_policy_smoke_tests);

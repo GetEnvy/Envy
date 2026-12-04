@@ -410,3 +410,5 @@ void register_kad_udp_firewall_tester_smoke_tests(TestSuite& suite)
 	suite.add_test("kad_udpfw_tcp_independent", test_udpfw_tcp_state_independent);
 	suite.add_test("kad_udpfw_status_distinct", test_udpfw_result_status_values_distinct);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_udp_firewall_tester_smoke_tests);

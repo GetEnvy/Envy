@@ -396,3 +396,5 @@ void register_kad_search_res_delivery_smoke_tests(TestSuite& suite)
 	suite.add_test("kad_outstanding_unknown_target", test_outstanding_unknown_target);
 	suite.add_test("kad_keyword_never_delivery_disposition", test_keyword_disposition_never_maps_to_delivery);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_search_res_delivery_smoke_tests);

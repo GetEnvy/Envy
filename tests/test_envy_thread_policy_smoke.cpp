@@ -19,3 +19,5 @@ void register_envy_thread_policy_smoke_tests( TestSuite& suite )
 	suite.add_test( "envy_thread_forced_terminate_disabled",
 		test_envy_thread_forced_terminate_disabled );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_envy_thread_policy_smoke_tests);

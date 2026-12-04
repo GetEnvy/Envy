@@ -484,3 +484,5 @@ void register_dc_user_file_browse_smoke_tests(TestSuite& suite)
 	suite.add_test("dc_browse_tree_notify", test_browse_tree_notify);
 	suite.add_test("dc_filelist_parent_path", test_filelist_parent_path);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_dc_user_file_browse_smoke_tests);

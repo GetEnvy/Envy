@@ -118,3 +118,5 @@ void register_webhook_registration_smoke_tests(TestSuite& suite)
 	suite.add_test( "webhook_combine_unregister_prefers_bho_failure", test_combine_unregister_prefers_bho_failure );
 	suite.add_test( "webhook_register_rollback_prefers_bho_hresult", test_register_rollback_prefers_bho_hresult );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_webhook_registration_smoke_tests);

@@ -146,3 +146,5 @@ void register_ed2k_kad_settings_smoke_tests(TestSuite& suite)
 	suite.add_test("enablekad_delete_restores_default", test_enablekad_delete_restores_default);
 	suite.add_test("enablekad_independent_of_enablekadhello", test_enablekad_independent_of_enablekadhello);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_ed2k_kad_settings_smoke_tests);

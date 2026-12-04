@@ -187,3 +187,5 @@ void register_dc_hublist_sources_smoke_tests( TestSuite& suite )
 	suite.add_test( "dc_dialog_title_is_not_server_met", test_dc_dialog_title_is_not_server_met );
 	suite.add_test( "default_services_dc_hublists", test_default_services_dc_hublists );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_dc_hublist_sources_smoke_tests);

@@ -99,3 +99,5 @@ void register_textctrl_viewport_smoke_tests(TestSuite& suite)
 	suite.add_test("textctrl_scroll_range_win32", test_scroll_range_win32);
 	suite.add_test("textctrl_clamp_and_home_end", test_clamp_and_home_end);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_textctrl_viewport_smoke_tests);

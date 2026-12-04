@@ -543,3 +543,5 @@ void register_ed2k_sourceex2_golden_tests(TestSuite& suite)
 	suite.add_test("ed2k_sx2_opcode_0x83_length_19", test_opcode_0x83_request_length);
 	suite.add_test("ed2k_sx2_validate_body_overflow", test_validate_source_body_overflow);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_ed2k_sourceex2_golden_tests);

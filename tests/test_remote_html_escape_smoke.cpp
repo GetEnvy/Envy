@@ -44,3 +44,5 @@ void register_remote_html_escape_smoke_tests( TestSuite& suite )
 	suite.add_test( "remote_html_escape_script_payload", test_remote_html_escape_script_payload );
 	suite.add_test( "remote_html_escape_safe_passthrough", test_remote_html_escape_safe_passthrough );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_remote_html_escape_smoke_tests);

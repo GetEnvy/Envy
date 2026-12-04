@@ -527,3 +527,5 @@ void register_hashlib_tests(TestSuite& suite) {
 	suite.add_test("TigerTree - incremental chunks",  test_tigertree_incremental);
 	suite.add_test("TigerTree - empty file root",     test_tigertree_empty_file);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_hashlib_tests);

@@ -766,6 +766,8 @@ void register_kad_routing_table_tests(TestSuite& suite)
 	suite.add_test("kad_verified_hello_res_only", test_verified_event_is_hello_res);
 }
 
+ENVY_REGISTER_TEST_MODULE(register_kad_routing_table_tests);
+
 #ifdef ENVY_KAD_ROUTING_STANDALONE
 int main()
 {

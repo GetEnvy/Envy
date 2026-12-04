@@ -188,3 +188,5 @@ void register_kad_publish_wire_smoke_tests(TestSuite& suite)
 	suite.add_test("publish_key_count_bounds", test_publish_key_count_bounds);
 	suite.add_test("publish_key_max_entries_accepted", test_publish_key_max_entries_accepted);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_publish_wire_smoke_tests);

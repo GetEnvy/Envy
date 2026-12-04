@@ -92,3 +92,5 @@ void register_albumfolder_mountcollection_smoke_tests(TestSuite& suite)
 	suite.add_test("albumfolder_mount_all_null_children", test_all_null_children);
 	suite.add_test("albumfolder_mount_nested_visit", test_nested_valid_then_null);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_albumfolder_mountcollection_smoke_tests);

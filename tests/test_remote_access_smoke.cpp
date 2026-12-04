@@ -485,3 +485,5 @@ void register_remote_access_smoke_tests(TestSuite& suite)
 	suite.add_test("remote_page_login_gates_security_identity_before_use",
 	               test_page_login_gates_security_identity_before_use);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_remote_access_smoke_tests);

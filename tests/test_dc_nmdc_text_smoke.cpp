@@ -141,3 +141,5 @@ void register_dc_nmdc_text_smoke_tests(TestSuite& suite)
 	suite.add_test("dc_nmdc_chat_fixture_cp1251", test_dc_nmdc_chat_fixture_cp1251);
 	suite.add_test("dc_nmdc_ascii_regression_unchanged", test_dc_nmdc_ascii_regression_unchanged);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_dc_nmdc_text_smoke_tests);

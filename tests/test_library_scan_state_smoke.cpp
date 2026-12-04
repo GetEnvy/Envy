@@ -460,3 +460,5 @@ void register_library_scan_state_smoke_tests(TestSuite& suite)
 	suite.add_test("library_worker_cancelled_before_start", test_worker_cancelled_before_start);
 	suite.add_test("library_worker_survives_ignored_second_start", test_single_worker_survives_ignored_second_start);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_library_scan_state_smoke_tests);

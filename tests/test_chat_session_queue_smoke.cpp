@@ -24,3 +24,5 @@ void register_chat_session_queue_smoke_tests(TestSuite& suite)
 {
 	suite.add_test("chat_session_queue_bounds", test_chat_session_queue_bounds);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_chat_session_queue_smoke_tests);

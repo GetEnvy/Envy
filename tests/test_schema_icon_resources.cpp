@@ -424,3 +424,5 @@ void register_schema_icon_resource_tests(TestSuite& suite)
 	suite.add_test("Schema icons: absent or malformed ICO files yield no handle", test_schema_icons_invalid_files);
 #endif
 }
+
+ENVY_REGISTER_TEST_MODULE(register_schema_icon_resource_tests);

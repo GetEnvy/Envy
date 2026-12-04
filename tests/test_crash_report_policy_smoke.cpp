@@ -310,3 +310,5 @@ void register_crash_report_policy_smoke_tests(TestSuite& suite)
 	suite.add_test("CrashReport.Metadata.DumpOrTxtOnly", test_metadata_dump_or_txt_only);
 	suite.add_test("CrashReport.Crashpad.UuidPath", test_crashpad_uuid_name_is_safe);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_crash_report_policy_smoke_tests);

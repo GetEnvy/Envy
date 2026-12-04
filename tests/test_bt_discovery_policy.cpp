@@ -82,3 +82,5 @@ void register_bt_discovery_policy_tests(TestSuite& suite)
 	suite.add_test("bt_discovery_usable_announce_keeps_announced", test_usable_announce_plan_keeps_announced);
 	suite.add_test("bt_discovery_boundary_feeds_single_announce_plan", test_boundary_announce_feeds_plan);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_bt_discovery_policy_tests);

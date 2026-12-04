@@ -152,3 +152,5 @@ void register_kad_opcodes_tests(TestSuite& suite)
 	               test_kad_opcode_retired_and_old_values_stay_unknown);
 	suite.add_test("kad_opcode_publish_never_dispatched", test_kad_opcode_publish_never_dispatched);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_opcodes_tests);

@@ -161,3 +161,5 @@ void register_secure_random_smoke_tests(TestSuite& suite)
 	suite.add_test("RemoteSecurity.cpp has no rand()/srand()",
 		test_remote_security_source_has_no_rand_fallback);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_secure_random_smoke_tests);

@@ -686,6 +686,8 @@ void register_kad_nodes_dat_tests(TestSuite& suite)
 	suite.add_test("kad_nodes_dat_hostcache_reimport_policy", test_hostcache_reimport_only_before_fix);
 }
 
+ENVY_REGISTER_TEST_MODULE(register_kad_nodes_dat_tests);
+
 #ifdef ENVY_KAD_NODES_DAT_STANDALONE
 int main()
 {

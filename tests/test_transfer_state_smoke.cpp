@@ -222,3 +222,5 @@ void register_transfer_state_smoke_tests(TestSuite& suite)
 	suite.add_test("transfer_state_metadata_not_importable", test_metadata_finished_is_error_not_importable);
 	suite.add_test("transfer_state_downloading_finished_not_importable", test_downloading_finished_is_error_not_importable);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_transfer_state_smoke_tests);

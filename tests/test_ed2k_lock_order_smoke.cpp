@@ -21,3 +21,5 @@ void register_ed2k_lock_order_smoke_tests( TestSuite& suite )
 	suite.add_test( "ed2k_lock_order_edclients_before_transfers",
 		test_ed2k_lock_order_edclients_before_transfers );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_ed2k_lock_order_smoke_tests);

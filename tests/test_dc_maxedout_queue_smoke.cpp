@@ -127,3 +127,5 @@ void register_dc_maxedout_queue_smoke_tests(TestSuite& suite)
 	suite.add_test("dc_maxedout_queue_limit_drop_matches_onqueue", test_dc_maxedout_queue_limit_drop_matches_onqueue);
 	suite.add_test("dc_maxedout_queued_rank_resource_templates", test_dc_maxedout_queued_rank_resource_templates);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_dc_maxedout_queue_smoke_tests);

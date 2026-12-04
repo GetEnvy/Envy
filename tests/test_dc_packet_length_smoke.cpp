@@ -114,3 +114,5 @@ void register_dc_packet_length_smoke_tests(TestSuite& suite)
 	suite.add_test("dc_adc_u64_overflow_reject", test_dc_adc_u64_overflow_reject);
 	suite.add_test("dc_adcsnd_length_matches_request", test_dc_adcsnd_length_matches_request);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_dc_packet_length_smoke_tests);

@@ -940,3 +940,5 @@ void register_protocol_parser_smoke_tests(TestSuite& suite)
 	suite.add_test("bt_sources_wanted_allows_more", test_bt_sources_wanted_allows_more);
 	suite.add_test("g2_sgp_reassembly_bounds", test_g2_sgp_reassembly_bounds);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_protocol_parser_smoke_tests);

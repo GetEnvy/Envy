@@ -470,3 +470,5 @@ void register_xml_peer_parse_smoke_tests(TestSuite& suite)
 	suite.add_test("xml_depth_restore_after_nested_enter", test_xml_depth_restore_after_nested_enter);
 	suite.add_test("xml_consume_chars_dword_overflow", test_xml_consume_chars_dword_overflow);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_xml_peer_parse_smoke_tests);

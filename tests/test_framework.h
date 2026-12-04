@@ -101,3 +101,41 @@ private:
 	};
 	std::vector<Test> m_tests;
 };
+
+// Test modules register themselves during static initialization, so adding
+// a module never edits test_main.cpp. A module keeps its usual entry point
+// and names it once, right after the definition:
+//
+//     void register_foo_tests(TestSuite& suite) { ... }
+//     ENVY_REGISTER_TEST_MODULE(register_foo_tests);
+//
+// test_main.cpp runs every registered module in name order, and
+// tests/check_test_registration.py fails the EnvyTests build when a module
+// defines an entry point without registering it.
+using TestModuleEntryPoint = void (*)(TestSuite& suite);
+
+struct TestModule
+{
+	const char* name;
+	TestModuleEntryPoint entry;
+};
+
+// Function-local so registrars in any translation unit can use it during
+// static initialization, whatever the initialization order.
+inline std::vector<TestModule>& test_module_registry()
+{
+	static std::vector<TestModule> modules;
+	return modules;
+}
+
+struct TestModuleRegistrar
+{
+	TestModuleRegistrar(const char* name, TestModuleEntryPoint entry)
+	{
+		test_module_registry().push_back({ name, entry });
+	}
+};
+
+#define ENVY_REGISTER_TEST_MODULE(entry) \
+	void entry(TestSuite& suite);        \
+	static const TestModuleRegistrar envy_test_module_##entry(#entry, &entry)

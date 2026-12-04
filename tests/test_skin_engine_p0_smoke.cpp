@@ -203,3 +203,5 @@ void register_skin_engine_p0_smoke_tests( TestSuite& suite )
 	suite.add_test( "SkinP0: Sidebar/LibIcons/RowSize bounds",
 		test_metric_sidebar_and_libicons_bounds );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_skin_engine_p0_smoke_tests);

@@ -44,3 +44,5 @@ void register_handshake_run_policy_smoke_tests(TestSuite& suite)
 	suite.add_test("handshake_handed_off_never_times_out", test_handed_off_never_times_out);
 	suite.add_test("handshake_tick_wraparound", test_tick_wraparound);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_handshake_run_policy_smoke_tests);

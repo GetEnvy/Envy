@@ -141,3 +141,5 @@ void register_btinfo_piece_hash_smoke_tests(TestSuite& suite)
 	suite.add_test("BTInfo piece hash truncated load rejected", test_truncated_load_class_rejected);
 	suite.add_test("BTInfo piece hash reuse after clear metadata", test_reuse_after_clear_metadata);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_btinfo_piece_hash_smoke_tests);

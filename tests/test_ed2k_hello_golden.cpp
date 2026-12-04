@@ -462,3 +462,5 @@ void register_ed2k_hello_golden_tests(TestSuite& suite)
 	suite.add_test("ed2k_hello_reference_emule_slot_empty", test_reference_golden_emule_capture_slot_empty);
 	suite.add_test("ed2k_hello_reference_amule_slot_empty", test_reference_golden_amule_capture_slot_empty);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_ed2k_hello_golden_tests);

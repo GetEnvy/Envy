@@ -39,3 +39,5 @@ void register_remote_base64_smoke_tests( TestSuite& suite )
 	suite.add_test( "remote_base64_known_vectors", test_remote_base64_known_vectors );
 	suite.add_test( "remote_base64_empty_no_padding_write", test_remote_base64_empty_no_padding_write );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_remote_base64_smoke_tests);

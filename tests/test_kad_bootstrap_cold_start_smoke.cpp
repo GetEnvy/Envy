@@ -310,3 +310,5 @@ void register_kad_bootstrap_cold_start_smoke_tests(TestSuite& suite)
 	suite.add_test("kad_bootstrap_restore_fails_without_lkg", test_restore_failure_when_lkg_missing);
 	suite.add_test("kad_bootstrap_commit_keeps_candidate_on_success", test_successful_commit_keeps_candidate_without_restore);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_bootstrap_cold_start_smoke_tests);

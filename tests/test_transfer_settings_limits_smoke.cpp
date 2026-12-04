@@ -695,3 +695,5 @@ void register_transfer_settings_limits_smoke_tests(TestSuite& suite)
 	suite.add_test("transfer_capacity_parse_overflow",
 	               test_capacity_parse_overflow);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_transfer_settings_limits_smoke_tests);

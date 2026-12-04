@@ -185,3 +185,5 @@ void register_kad_search_source_request_smoke_tests(TestSuite& suite)
 	suite.add_test("Kad SearchSource app-trigger policy gates", test_policy_requires_kad_and_hash_and_size);
 	suite.add_test("Kad SearchSource app-trigger period throttle", test_policy_period_throttle);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_search_source_request_smoke_tests);

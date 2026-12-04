@@ -272,3 +272,5 @@ void register_network_interface_selector_smoke_tests( TestSuite& suite )
 	suite.add_test( "MiniUPnP LOCATION dedupe exact match; path case-sensitive",
 		test_dedupe_same_location_policy );
 }
+
+ENVY_REGISTER_TEST_MODULE(register_network_interface_selector_smoke_tests);

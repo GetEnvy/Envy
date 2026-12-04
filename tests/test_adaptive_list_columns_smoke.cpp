@@ -276,3 +276,5 @@ void register_adaptive_list_columns_smoke_tests(TestSuite& suite)
 	suite.add_test("adaptive_cols_hostcache_wide", test_hostcache_like_defaults_wide);
 	suite.add_test("adaptive_cols_flex_remainder_capped", test_flex_remainder_after_capped_peer);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_adaptive_list_columns_smoke_tests);

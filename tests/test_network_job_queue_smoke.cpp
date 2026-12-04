@@ -24,3 +24,5 @@ void register_network_job_queue_smoke_tests(TestSuite& suite)
 {
 	suite.add_test("network_job_queue_bounds", test_network_job_queue_bounds);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_network_job_queue_smoke_tests);

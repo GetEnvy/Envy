@@ -703,3 +703,5 @@ void register_kad_firewall_check_smoke_tests(TestSuite& suite)
 	suite.add_test("kad_fw_opcode_stays_req", test_opcode_stays_req_not_fw2);
 	suite.add_test("kad_fw_tick_wrap_safe", test_tick_wrap_safe);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_firewall_check_smoke_tests);

@@ -17,7 +17,7 @@ fixtures at the OS boundary. Separate Windows tests load every shipped
 48px frames required) and check that absent, empty, truncated and non-icon
 files yield no handle. They do not exercise MFC image-list creation or actual
 painting; the visual matrix below remains necessary. Windows `EnvyTests` (`tests/EnvyTests.vcxproj`) registers the module
-via `register_schema_icon_resource_tests` in `test_main.cpp`; run from the
+as `register_schema_icon_resource_tests` (self-registered; see `tests/README.md`); run from the
 repository root so it can locate `Schemas/`.
 
 ## Resource root

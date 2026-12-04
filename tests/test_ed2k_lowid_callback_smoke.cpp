@@ -251,3 +251,5 @@ void register_ed2k_lowid_callback_smoke_tests(TestSuite& suite)
 	suite.add_test("ed2k_lowid_identity_no_collide", test_lowid_same_id_different_server_no_collide);
 	suite.add_test("ed2k_reask_min_bytes", test_reask_min_bytes_documented);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_ed2k_lowid_callback_smoke_tests);

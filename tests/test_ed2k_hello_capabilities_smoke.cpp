@@ -133,3 +133,5 @@ void register_ed2k_hello_capabilities_smoke_tests(TestSuite& suite)
 	suite.add_test("udpports_kad_high_word", test_udpports_kad_high_word);
 	suite.add_test("udpports_kad_off_is_legacy", test_udpports_kad_off_is_legacy);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_ed2k_hello_capabilities_smoke_tests);

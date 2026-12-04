@@ -215,3 +215,5 @@ void register_ed2k_compressed_upload_smoke_tests(TestSuite& suite)
 	suite.add_test("ed2k_cpart_pos_uncompressed", test_position_advances_by_uncompressed);
 	suite.add_test("ed2k_cpart_wire_chunk", test_wire_chunk_split_helper);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_ed2k_compressed_upload_smoke_tests);

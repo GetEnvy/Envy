@@ -380,3 +380,5 @@ void register_kad_hello_tests(TestSuite& suite)
 	suite.add_test("kad_hello_write_failure_untouched", test_write_failure_leaves_buffer_untouched);
 	suite.add_test("kad_hello_outbound_no_res_ack", test_outbound_hello_does_not_request_res_ack);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_kad_hello_tests);

@@ -143,3 +143,5 @@ void register_library_filesystem_smoke_tests(TestSuite& suite)
 	suite.add_test("library_filesystem_path_relation_is_ordinal", test_path_relation_is_ordinal);
 	suite.add_test("library_filesystem_path_prefix_rejects_shorter_path", test_path_prefix_rejects_shorter_path);
 }
+
+ENVY_REGISTER_TEST_MODULE(register_library_filesystem_smoke_tests);

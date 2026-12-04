@@ -469,6 +469,8 @@ void register_unpacker_tests(TestSuite& suite)
 	suite.add_test("Unpacker.LateHardLinkReplacement", LateHardLinkReplacement);
 }
 
+ENVY_REGISTER_TEST_MODULE(register_unpacker_tests);
+
 #ifdef UNPACKER_TEST_MAIN
 int main()
 {

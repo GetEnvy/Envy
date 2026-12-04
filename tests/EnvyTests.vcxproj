@@ -175,7 +175,10 @@
   </ItemDefinitionGroup>
   <!-- Source files -->
   <ItemGroup>
-    <ClCompile Include="test_main.cpp" />
+    <ClCompile Include="test_main.cpp">
+      <!-- Fail the run when the tests\modules wildcard below compiles nothing. -->
+      <PreprocessorDefinitions>ENVY_TESTS_REQUIRE_MODULES_DIR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="test_library_filesystem_smoke.cpp" />
     <ClCompile Include="test_library_scan_state_smoke.cpp" />
     <ClCompile Include="test_unpacker.cpp">
@@ -244,10 +247,21 @@
     <ClCompile Include="test_bt_discovery_policy.cpp" />
     <ClCompile Include="test_schema_icon_resources.cpp" />
   </ItemGroup>
+  <!-- New test modules go in tests\modules\ and are picked up here, so adding
+       one edits neither this project nor test_main.cpp. Add the file on disk
+       rather than through the IDE, which may expand the wildcard. -->
+  <ItemGroup>
+    <ClCompile Include="modules\*.cpp" />
+  </ItemGroup>
   <ItemGroup>
     <ClInclude Include="test_framework.h" />
     <ClInclude Include="test_envy_rc_fixture.h" />
   </ItemGroup>
+  <!-- A module whose entry point is never registered would compile and run no
+       test; tests\check_test_registration.py rejects that before compiling. -->
+  <Target Name="CheckTestModuleRegistration" BeforeTargets="ClCompile">
+    <Exec WorkingDirectory="$(ProjectDir).." Command="python &quot;$(ProjectDir)check_test_registration.py&quot;" />
+  </Target>
   <Target Name="RunMetaFetchReceiveRegressions" BeforeTargets="ClCompile">
     <PropertyGroup>
       <MetaFetchArch Condition="'$(Platform)'=='Win32'">x86</MetaFetchArch>
