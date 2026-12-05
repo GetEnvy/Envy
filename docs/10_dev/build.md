@@ -120,6 +120,20 @@ or `scripts\bootstrap-vcpkg.cmd -CloneVcpkg -Triplet x86-windows-static`.
 | **x64** | 64-bit | ✅ Primary | Better performance, larger files |
 | **Win32** | 32-bit | ⚠️ Legacy | Limited to 2GB address space |
 
+### Advisory cppcheck workflow (`.github/workflows/cppcheck.yml`)
+
+Runs cppcheck over the changed first-party C/C++ files (`Envy/`,
+`TorrentEnvy/`, `HashLib/`; `.cpp`/`.h`/`.hpp`/`.cxx`/`.c`) on pull requests
+touching those paths and on pushes to `develop`. The run is capped at **60**
+live files; any files beyond that cap are not analyzed. It is **advisory
+only**: it never fails the build, does not annotate the pull request, and is
+not part of the `Protect develop` ruleset. The raw report and a short summary
+are published as the `cppcheck-report` workflow artifact and in the job's
+step summary. Suppression-list-only changes select one existing
+representative first-party file and run cppcheck against it to validate
+suppression-list **parsing** (syntax / match on that file); that probe does
+not prove every suppression entry is narrowly scoped.
+
 ## 🔧 Secondary Build: CMake (Limited)
 
 ### Current Status
