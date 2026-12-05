@@ -191,13 +191,13 @@ comparison notes.
    (“Count Copilot approvals toward merge requirements”) is not **Disabled
    everywhere** for this repository.
 4. **Merge Queue** — **Optional** on personal accounts. Do not treat Merge Queue as required for an operational workflow. Use **manual squash merge** (curated squash body; live `squash_merge_commit_message: BLANK`), update-branch, strict required checks, and **≥1 GitHub `APPROVED` review** on `Protect develop`. Do **not** enable squash auto-merge when a curated squash body is required (`AGENTS.md` rule 16).
-5. **Protect develop (live, re-verified 2026-09-20)** — Source of truth is
+5. **Protect develop (live, re-verified 2026-11-26)** — Source of truth is
    **Settings → Rules → Protect develop** (re-check via API before changing
    docs):
-   - Required approvals: **0** live (verified 2026-10-07); repository policy
-     still requires **1** independent approval, with human approval for
-     privileged governance paths. This mismatch needs maintainer review;
-     no ruleset is changed by this PR.
+   - Required approvals: **1** live (`required_approving_review_count: 1`,
+     raised from 0; verified 2026-11-26 / D-025). Privileged governance
+     paths still need an independent human `APPROVED` (process rule —
+     Sourcery is not path-gated by the ruleset; see `#555`).
    - Dismiss stale pull request approvals when new commits are pushed: **on**
    - Require approval of the most recent reviewable push: **off**
    - Require conversation resolution before merging: **on**
